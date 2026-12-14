@@ -271,4 +271,35 @@ assert.equal(detectBotBlock(200, '<html><head><title>adidas - Zalando.pl</title>
   assert.match(res.error, /404/);
 }
 
+// 15. Test parsera JD Sports (duplikaty .size-variants + fallback obrazka z LD+JSON Product)
+const jdHtml = `
+<html>
+  <head>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": "adidas Samba W JS4091",
+        "image": "https://jdsports.pl/img/samba-js4091.jpg",
+        "offers": { "@type": "Offer", "price": "289.99", "availability": "http://schema.org/InStock" }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="size-variants">
+      <div role="checkbox" aria-label="Wybierz rozmiar: 35 1/3 dostępny" class="variant-size-item"> 35 1/3 </div>
+      <div role="checkbox" aria-label="Wybierz rozmiar: 36 2/3 dostępny" class="variant-size-item"> 36&nbsp;2/3 </div>
+      <div role="checkbox" aria-label="Wybierz rozmiar: 37 1/3 niedostępny" class="variant-size-item disabled"> 37 1/3 <i class="icon icon-bell"></i></div>
+    </div>
+    <div class="size-variants">
+      <div role="checkbox" aria-label="Wybierz rozmiar: 35 1/3 dostępny" class="variant-size-item"> 35 1/3 </div>
+      <div role="checkbox" aria-label="Wybierz rozmiar: 36 2/3 dostępny" class="variant-size-item"> 36 2/3 </div>
+    </div>
+  </body>
+</html>`;
+
+const jdParsed = parseSizesFromHtml(jdHtml, 'https://jdsports.pl/damskie/buty/sneakersy/adidas-samba-og-w-rozowy-js4091');
+assert.deepStrictEqual(jdParsed.sizes, ['35 1/3', '36 2/3']);
+assert.strictEqual(jdParsed.ogImage, 'https://jdsports.pl/img/samba-js4091.jpg');
+
 console.log('✅ Wszystkie testy parserów HTML zakończone sukcesem!');

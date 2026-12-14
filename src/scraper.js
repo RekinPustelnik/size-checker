@@ -282,7 +282,7 @@ function extractOgImage($, url, ldNodes) {
 
   ogImage = resolveImageUrl(ogImage, url);
 
-  // Fallback dla obrazka z LD+JSON (np. Answear, Modivo, Zalando)
+  // Fallback dla obrazka z LD+JSON (np. Answear, Modivo, Zalando, JD Sports)
   if (!ogImage) {
     for (const node of ldNodes) {
       if ((hasSchemaType(node, 'Product') || hasSchemaType(node, 'ProductGroup')) && node.image) {
@@ -503,6 +503,39 @@ function parseAnswearSizes($) {
   return { found, sizes: [...new Set(sizes)].sort(), image: fallbackImage };
 }
 
+function parseJdSportsSizes($) {
+  let sizeItems = $('.size-variants .variant-size-item');
+  if (sizeItems.length === 0) {
+    sizeItems = $('.variant-size-item');
+  }
+
+  if (sizeItems.length === 0) {
+    return { found: false, sizes: [] };
+  }
+
+  const sizes = [];
+  sizeItems.each((_, el) => {
+    const $el = $(el);
+    const ariaLabel = ($el.attr('aria-label') || '').toLowerCase();
+    const isDisabled =
+      $el.hasClass('disabled') ||
+      $el.attr('aria-disabled') === 'true' ||
+      ariaLabel.includes('niedostępny') ||
+      ariaLabel.includes('unavailable');
+
+    if (isDisabled) return;
+
+    const $clone = $el.clone();
+    $clone.find('i, svg').remove();
+    const size = $clone.text().replace(/\s+/g, ' ').trim();
+    if (size) {
+      sizes.push(size);
+    }
+  });
+
+  return { found: true, sizes: [...new Set(sizes)].sort() };
+}
+
 /**
  * Parses available sizes and preview image from already-fetched product HTML.
  * @param {string} html
@@ -548,7 +581,13 @@ export function parseSizesFromHtml(html, url = '') {
     return { sizes: answearResult.sizes, ogImage, blocked: false, error: null };
   }
 
-  throw new Error('Nie rozpoznano struktury danych na stronie (ani Modivo/Zalando Schema.org, ani Zalando, ani Esotiq, ani LPP, ani Answear).');
+  const jdResult = parseJdSportsSizes($);
+  if (jdResult.found) {
+    console.log(`  ✓ Znaleziono dostępne rozmiary (JD Sports): ${jdResult.sizes.length > 0 ? jdResult.sizes.join(', ') : 'Brak'}`);
+    return { sizes: jdResult.sizes, ogImage, blocked: false, error: null };
+  }
+
+  throw new Error('Nie rozpoznano struktury danych na stronie (ani Modivo/Zalando Schema.org, ani Zalando, ani Esotiq, ani LPP, ani Answear, ani JD Sports).');
 }
 
 async function warmupOriginCookie(client, url) {

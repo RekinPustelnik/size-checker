@@ -149,6 +149,16 @@ npm run test-size "https://www.zalando.pl/adidas-sportswear-rajstopy-blackclear-
 node scripts/test-zalando.js "https://www.zalando.pl/adidas-sportswear-rajstopy-blackclear-pink-adq41e03i-q13.html"
 ```
 
+### Diagnostyka nowego sklepu (`probe`)
+Zanim doda się obsługę kolejnego sklepu (aktualnie w przygotowaniu: **JD Sports**), trzeba zobaczyć, gdzie w HTML-u strony produktu siedzą rozmiary i stany magazynowe. Narzędzie `probe` pobiera stronę tym samym klientem co scraper i wypisuje zwięzły raport: dane Schema.org (LD+JSON), skrypty z danymi (JSON), elementy z „size" w atrybutach oraz miejsca, w których występują podane rozmiary. Nic nie zapisuje do arkusza ani nie wysyła na Discorda.
+
+```bash
+# lokalnie (drugi argument: rozmiary widoczne na stronie, po przecinku)
+npm run probe -- "LINK_DO_PRODUKTU" "36 2/3,37 1/3"
+```
+
+Ponieważ sklepy często blokują inne adresy IP niż domowe, można to samo uruchomić w GitHub Actions: **Actions → 🔎 Diagnostyka strony produktu → Run workflow**, wkleić link (parametry śledzące, np. `gclid` czy `_gl`, zostaną usunięte) i opcjonalnie rozmiary. Raport pojawia się w logu kroku „Diagnostyka strony", a pobrany HTML jest dostępny jako artefakt `probe-html` przez 3 dni.
+
 ## 📁 Struktura projektu
 
 ```
@@ -163,6 +173,7 @@ size-checker/
 │   ├── sheets.js             # Komunikacja z Google Sheets API v4
 │   └── discord.js            # Wysyłanie powiadomień na Discord
 ├── scripts/
+│   ├── probe-page.js         # Diagnostyka struktury strony produktu (npm run probe)
 │   ├── test-size.js          # Narzędzie CLI do szybkiego testowania scrapera dla dowolnego URL i rozmiaru
 │   ├── test-answear.js       # Szybki test dla linków z Answear
 │   ├── test-esotiq.js        # Szybki test dla linków z Esotiq

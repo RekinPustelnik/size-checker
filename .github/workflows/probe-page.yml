@@ -1,0 +1,53 @@
+name: 🔎 Diagnostyka strony produktu
+
+# Ręczna diagnostyka: pobiera stronę produktu tym samym klientem co scraper (z IP GitHub Actions)
+# i wypisuje w logu, skąd można odczytać rozmiary i stany magazynowe. Nic nie zapisuje do arkusza
+# ani nie wysyła na Discorda.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Adres strony produktu (parametry śledzące typu gclid zostaną usunięte)'
+        required: true
+        type: string
+      tokens:
+        description: 'Rozmiary widoczne na stronie, po przecinku (np. "36 2/3,37 1/3") — pokażę, gdzie występują w HTML'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repozytorium
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instaluj zależności
+        run: npm ci
+
+      - name: Diagnostyka strony
+        env:
+          PROBE_URL: ${{ inputs.url }}
+          PROBE_TOKENS: ${{ inputs.tokens }}
+        run: node scripts/probe-page.js "$PROBE_URL" "$PROBE_TOKENS"
+
+      - name: Wgraj pobrany HTML
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-html
+          path: probe-output/
+          retention-days: 3
+          if-no-files-found: ignore

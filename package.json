@@ -7,6 +7,7 @@
     "check": "node src/index.js",
     "check:dry": "node src/index.js --dry-run",
     "test-size": "node scripts/test-size.js",
+    "probe": "node scripts/probe-page.js",
     "test": "node tests/matcher.test.js && node tests/scraper.test.js && node tests/tracking.test.js"
   },
   "dependencies": {

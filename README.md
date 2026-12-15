@@ -5,7 +5,7 @@
 [![Discord Webhook](https://img.shields.io/badge/Discord-Webhook%20Alerts-5865F2.svg)](https://discord.com)
 [![GitHub Actions](https://img.shields.io/badge/Automated-GitHub%20Actions-2088FF.svg)](https://github.com/features/actions)
 
-Bezserwerowy, zautomatyzowany tracker dostępności rozmiarów ze sklepów internetowych (obsługuje m.in. **Answear**, **Sinsay / Reserved (grupa LPP)**, **Modivo**, **Esotiq**, **Zalando**). Działa za darmo w chmurze (**GitHub Actions**), przechowuje dane w **Google Sheets** i natychmiast wysyła powiadomienia na **Discord**, gdy poszukiwany rozmiar wróci do sprzedaży.
+Bezserwerowy, zautomatyzowany tracker dostępności rozmiarów ze sklepów internetowych (obsługuje m.in. **Answear**, **Sinsay / Reserved (grupa LPP)**, **Modivo**, **Esotiq**, **Zalando**, **JD Sports**). Działa za darmo w chmurze (**GitHub Actions**), przechowuje dane w **Google Sheets** i natychmiast wysyła powiadomienia na **Discord**, gdy poszukiwany rozmiar wróci do sprzedaży.
 
 ---
 
@@ -17,6 +17,7 @@ Bot wspiera automatyczne monitorowanie i odczyt stanów magazynowych dla:
 - 👗 **Modivo** (`modivo.pl`) – warianty i dostępność z danych Schema.org LD+JSON
 - 👙 **Esotiq** (`esotiq.com`) – ekstrakcja danych ze stanu aplikacji `__NEXT_DATA__`
 - 👟 **Zalando** (`zalando.pl` oraz inne domeny `zalando.*`) – warianty i dostępność z danych Schema.org LD+JSON (`ProductGroup`) z zapasowym odczytem ze stanu hydracji strony (`hydratePartial`), w tym rozmiary odzieży, obuwia (np. `38 2/3`) oraz `One Size`
+- 👟 **JD Sports** (`jdsports.pl`) – dostępność odczytywana z listy wariantów rozmiaru widocznej na stronie produktu (rozmiary europejskie, np. `36 2/3`); rozmiar jest pomijany, jeśli ma klasę `disabled` lub w `aria-label` oznaczenie „niedostępny". Strona zawiera tę listę dwukrotnie, więc rozmiary są deduplikowane. Miniaturka pochodzi z LD+JSON (`Product.image`), bo strona nie ma `og:image`
 
 ---
 
@@ -26,7 +27,7 @@ Bot wspiera automatyczne monitorowanie i odczyt stanów magazynowych dla:
 - 📊 **Wygodny panel w Google Sheets**: Dodawaj linki i definiuj jakich rozmiarów szukasz bezpośrednio w arkuszu kalkulacyjnym.
 - 🚨 **Alerty Discord**: Natychmiastowe powiadomienia ze zdjęciem produktu i przyciskiem szybkiego przejścia do sklepu.
 - 🎯 **Inteligentne filtrowanie rozmiarów**: Możliwość podania konkretnego rozmiaru (np. `L` albo `122 (6-7 l)`). Można też wpisać kilka po przecinku: `M, L, XL`. Dostajesz powiadomienie tylko gdy to, czego faktycznie szukasz, wróci do sprzedaży.
-- 👕 **Specjalistyczny scraper**: Bezpośrednio i dokładnie odczytuje stany magazynowe z ukrytej struktury danych sklepu (LPP, Answear, Modivo, Esotiq, Zalando), nawet jeśli rozmiar wydaje się wyszarzony na stronie. Wykorzystuje `impit` (emulację TLS/HTTP2 przeglądarki + cookies sesyjne), automatyczne ponowienia i wykrywanie blokad antybotowych (bez zaśmiecania licznika błędów w kolumnie H).
+- 👕 **Specjalistyczny scraper**: Bezpośrednio i dokładnie odczytuje stany magazynowe z ukrytej struktury danych sklepu (LPP, Answear, Modivo, Esotiq, Zalando, JD Sports), nawet jeśli rozmiar wydaje się wyszarzony na stronie. Wykorzystuje `impit` (emulację TLS/HTTP2 przeglądarki + cookies sesyjne), automatyczne ponowienia i wykrywanie blokad antybotowych (bez zaśmiecania licznika błędów w kolumnie H).
 
 ---
 
@@ -150,7 +151,7 @@ node scripts/test-zalando.js "https://www.zalando.pl/adidas-sportswear-rajstopy-
 ```
 
 ### Diagnostyka nowego sklepu (`probe`)
-Zanim doda się obsługę kolejnego sklepu (aktualnie w przygotowaniu: **JD Sports**), trzeba zobaczyć, gdzie w HTML-u strony produktu siedzą rozmiary i stany magazynowe. Narzędzie `probe` pobiera stronę tym samym klientem co scraper i wypisuje zwięzły raport: dane Schema.org (LD+JSON), skrypty z danymi (JSON), elementy z „size" w atrybutach oraz miejsca, w których występują podane rozmiary. Nic nie zapisuje do arkusza ani nie wysyła na Discorda.
+Zanim doda się obsługę kolejnego sklepu, trzeba zobaczyć, gdzie w HTML-u strony produktu siedzą rozmiary i stany magazynowe. Narzędzie `probe` pobiera stronę tym samym klientem co scraper i wypisuje zwięzły raport: dane Schema.org (LD+JSON), skrypty z danymi (JSON), elementy z „size" w atrybutach oraz miejsca, w których występują podane rozmiary. Nic nie zapisuje do arkusza ani nie wysyła na Discorda.
 
 ```bash
 # lokalnie (drugi argument: rozmiary widoczne na stronie, po przecinku)
@@ -158,6 +159,8 @@ npm run probe -- "LINK_DO_PRODUKTU" "36 2/3,37 1/3"
 ```
 
 Ponieważ sklepy często blokują inne adresy IP niż domowe, można to samo uruchomić w GitHub Actions: **Actions → 🔎 Diagnostyka strony produktu → Run workflow**, wkleić link (parametry śledzące, np. `gclid` czy `_gl`, zostaną usunięte) i opcjonalnie rozmiary. Raport pojawia się w logu kroku „Diagnostyka strony", a pobrany HTML jest dostępny jako artefakt `probe-html` przez 3 dni.
+
+Tak powstała obsługa **JD Sports**: raport pokazał listę wariantów `.variant-size-item` z `aria-label` „Wybierz rozmiar: … dostępny/niedostępny", na której oparto parser.
 
 ## 📁 Struktura projektu
 
@@ -168,7 +171,7 @@ size-checker/
 │       └── check-sizes.yml   # Główny obieg (uruchamiany co 5 minut)
 ├── src/
 │   ├── index.js              # Główny skrypt orkiestrujący
-│   ├── scraper.js            # Pobieranie stron, omijanie blokad, parser rozmiarów (LPP, Answear, Modivo, Esotiq, Zalando)
+│   ├── scraper.js            # Pobieranie stron, omijanie blokad, parser rozmiarów (LPP, Answear, Modivo, Esotiq, Zalando, JD Sports)
 │   ├── matcher.js            # Logika porównywania i filtrowania rozmiarów
 │   ├── sheets.js             # Komunikacja z Google Sheets API v4
 │   └── discord.js            # Wysyłanie powiadomień na Discord
@@ -181,7 +184,7 @@ size-checker/
 │   └── test-zalando.js       # Szybki test dla linków z Zalando
 ├── tests/
 │   ├── matcher.test.js       # Testy jednostkowe dopasowywania rozmiarów
-│   ├── scraper.test.js       # Testy jednostkowe parserów HTML (Zalando, Modivo, Esotiq, LPP, Answear)
+│   ├── scraper.test.js       # Testy jednostkowe parserów HTML (Zalando, Modivo, Esotiq, LPP, Answear, JD Sports)
 │   └── tracking.test.js      # Testy jednostkowe śledzenia kolumny "Ostatnia dostępność" i układu kolumn
 ├── .env.example              # Szablon zmiennych środowiskowych
 ├── package.json              # Zależności i skrypty npm
@@ -212,7 +215,7 @@ Zalando korzysta z ochrony **Akamai Bot Manager**, która często blokuje adresy
 <details>
 <summary><b>Co zrobić, gdy bot nie potrafi pobrać rozmiarów ze sklepu?</b></summary>
 
-Upewnij się, że link jest poprawny. Bot wyciąga stany magazynowe bezpośrednio ze struktury danych umieszczonej w kodzie HTML sklepu (obsługuje m.in. sklepy z grupy LPP, Answear, Modivo, Esotiq oraz Zalando). Użyj wbudowanego narzędzia `npm run test-size "LINK_DO_PRODUKTU"`, aby szybko zdiagnozować problem.
+Upewnij się, że link jest poprawny. Bot wyciąga stany magazynowe bezpośrednio ze struktury danych umieszczonej w kodzie HTML sklepu (obsługuje m.in. sklepy z grupy LPP, Answear, Modivo, Esotiq, Zalando oraz JD Sports). Użyj wbudowanego narzędzia `npm run test-size "LINK_DO_PRODUKTU"`, aby szybko zdiagnozować problem.
 </details>
 
 <details>

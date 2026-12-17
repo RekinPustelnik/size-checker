@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { scrapeSizes } from './scraper.js';
 import { getProducts, updateSizes, incrementErrorCount } from './sheets.js';
-import { sendSizeAlert, sendErrorAlert, sendSummary } from './discord.js';
+import { sendSizeAlert, sendErrorAlert } from './discord.js';
 import { matchesAnySize, filterSizes } from './matcher.js';
 
 const ERROR_ALERT_THRESHOLD = 10;
@@ -206,9 +206,6 @@ async function main() {
   }
   console.log(`Błędy: ${stats.errors}`);
 
-  if (!isDryRun) {
-    await sendSummary(stats);
-  }
   console.log('\n=== Size Checker — Koniec ===');
 }
 

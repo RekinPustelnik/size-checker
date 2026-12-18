@@ -162,6 +162,17 @@ Ponieważ sklepy często blokują inne adresy IP niż domowe, można to samo uru
 
 Tak powstała obsługa **JD Sports**: raport pokazał listę wariantów `.variant-size-item` z `aria-label` „Wybierz rozmiar: … dostępny/niedostępny", na której oparto parser.
 
+## 🌐 Tryby pobierania: `local` i `cloud`
+
+Z domowego IP część sklepów przepuszcza Impit albo prawdziwą przeglądarkę, a z chmury (GitHub Actions) blokuje wszystko. Dlatego:
+
+- **`local`** (domyślnie poza CI: twój komputer, Harmonogram zadań): jeśli Impit jest zablokowany, bot próbuje jeszcze **przeglądarki bez okna** (zainstalowany Chrome, a gdy go nie ma, Edge, przez `playwright-core`, z rozgrzewką sesji i udawaną aktywnością). Domena, na której przeglądarka zawiodła, jest pomijana do końca przebiegu.
+- **`cloud`** (domyślnie w GitHub Actions, gdzie jest ustawione `CI`): bez przeglądarki, tylko Impit. Zablokowane strony są pomijane bez nabijania błędów.
+
+Tryb wymusisz zmienną `SCRAPE_MODE=local|cloud` albo flagą `--local` / `--cloud`. `BROWSER_FALLBACK=0` wyłącza przeglądarkę nawet lokalnie, a `BROWSER_CHANNEL=chrome|msedge` wskazuje, której użyć.
+
+Kod sam nie czyta `.env`, więc lokalnie uruchamiaj tak (Node 20.6+): `node --env-file=.env src/index.js` (z `--dry-run` do próby bez zapisu i powiadomień).
+
 ## 📁 Struktura projektu
 
 ```

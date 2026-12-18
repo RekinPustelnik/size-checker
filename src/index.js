@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { scrapeSizes } from './scraper.js';
+import { scrapeSizes, closeBrowsers } from './scraper.js';
 import { getProducts, updateSizes, incrementErrorCount } from './sheets.js';
 import { sendSizeAlert, sendErrorAlert } from './discord.js';
 import { matchesAnySize, filterSizes } from './matcher.js';
@@ -58,6 +58,8 @@ export function computeAvailabilityTracking(product, newSizesArr, nowFormatted) 
 
 async function main() {
   const isDryRun = process.argv.includes('--dry-run');
+  if (process.argv.includes('--local')) process.env.SCRAPE_MODE = 'local';
+  if (process.argv.includes('--cloud')) process.env.SCRAPE_MODE = 'cloud';
 
   console.log('=== Size Checker — Start ===');
   console.log(`Data: ${new Date().toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}`);
@@ -211,8 +213,10 @@ async function main() {
 
 const isEntrypoint = process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 if (isEntrypoint) {
-  main().catch((err) => {
-    console.error('Krytyczny błąd:', err);
-    process.exit(1);
-  });
+  main()
+    .catch((err) => {
+      console.error('Krytyczny błąd:', err);
+      process.exitCode = 1;
+    })
+    .finally(() => closeBrowsers());
 }

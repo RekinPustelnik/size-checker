@@ -4,6 +4,7 @@
 
 import * as cheerio from 'cheerio';
 import { Impit } from 'impit';
+import { createBrowserFetch, browserFallbackEnabled } from './browser-fetch.js';
 
 const TIMEOUT_MS = 30_000;
 const MAX_FETCH_ATTEMPTS = 3;
@@ -606,6 +607,58 @@ async function warmupOriginCookie(client, url) {
   }
 }
 
+// =============================================================================
+// Przeglądarka headless (Chrome/Edge) jako ostatnia deska ratunku — tylko tryb lokalny
+// =============================================================================
+
+let realBrowserFetch = null;
+const browserBlockedHosts = new Set();
+
+/** Prawdziwa przeglądarka headless (Chrome/Edge) z udawaną aktywnością — jedna na cały przebieg. */
+export function getRealBrowserFetch() {
+  realBrowserFetch ??= createBrowserFetch({ looksBlocked: (html) => detectBotBlock(200, html) });
+  return realBrowserFetch;
+}
+
+/** Zamyka przeglądarkę, jeśli była uruchomiona. Wywołaj na końcu przebiegu. */
+export async function closeBrowsers() {
+  await realBrowserFetch?.close();
+}
+
+/**
+ * Gdy Impit jest zablokowany (np. Akamai wymaga wykonania JS), a skrypt działa lokalnie (domowe IP),
+ * próbujemy jeszcze zainstalowanej przeglądarki w trybie headless. W GitHub Actions (tryb cloud) nic nie robi.
+ * Host, na którym przeglądarka też zawiodła, jest pomijany do końca przebiegu.
+ *
+ * @returns {Promise<string|null>} HTML strony albo null
+ */
+async function fetchHtmlViaBrowser(url, options = {}) {
+  const impl = options.browserFetchImpl ?? (!options.fetchImpl && browserFallbackEnabled() ? getRealBrowserFetch() : null);
+  if (!impl) return null;
+
+  const blockedHosts = options.browserBlockedHosts ?? browserBlockedHosts;
+  const host = new URL(url).hostname;
+  if (blockedHosts.has(host)) {
+    console.log(`  ⚠ Przeglądarka już zawiodła na ${host} w tym przebiegu — pomijam`);
+    return null;
+  }
+
+  console.log(`  → Impit zablokowany — próba przez prawdziwą przeglądarkę (headless)...`);
+  try {
+    const res = await impl(url);
+    const html = res.ok ? await res.text() : '';
+    if (!res.ok || detectBotBlock(res.status, html)) {
+      blockedHosts.add(host);
+      console.error(`  ✗ Przeglądarka też zablokowana (HTTP ${res.status})`);
+      return null;
+    }
+    return html;
+  } catch (err) {
+    console.error(`  ✗ Przeglądarka: ${err.message}`);
+    return null;
+  }
+}
+
 /**
  * Fetches and parses available product sizes, rotating browser TLS fingerprints across retries
  * and classifying anti-bot blocks separately from genuine scraping/URL errors.
@@ -674,6 +727,14 @@ export async function scrapeSizes(url, options = {}) {
           await warmupOriginCookie(getHttpClient(nextProfile), url);
         }
       }
+    }
+  }
+
+  if (allBlocked && (!customFetch || options.browserFetchImpl)) {
+    const browserHtml = await fetchHtmlViaBrowser(url, options);
+    if (browserHtml) {
+      console.log(`  ✓ Strona pobrana przez przeglądarkę headless`);
+      return parseSizesFromHtml(browserHtml, url);
     }
   }
 

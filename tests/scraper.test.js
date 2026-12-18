@@ -271,6 +271,57 @@ assert.equal(detectBotBlock(200, '<html><head><title>adidas - Zalando.pl</title>
   assert.match(res.error, /404/);
 }
 
+// 14b. Impit zablokowany -> przeglądarka headless (tryb lokalny) zwraca rozmiary
+{
+  const zalandoHtml = `<html><head><script type="application/ld+json">[{"@context":"https://schema.org/","@type":"ProductGroup","image":["https://img01.ztat.net/a.jpg"],"hasVariant":[{"size":"M","offers":{"availability":"https://schema.org/InStock"}},{"size":"L","offers":{"availability":"https://schema.org/OutOfStock"}}]}]</script></head></html>`;
+  let browserCalls = 0;
+  const res = await scrapeSizes('https://www.zalando.pl/test.html', {
+    maxAttempts: 2,
+    retryDelayMs: 0,
+    browserBlockedHosts: new Set(),
+    fetchImpl: async () => ({ ok: false, status: 403, statusText: 'Forbidden', text: async () => '' }),
+    browserFetchImpl: async () => {
+      browserCalls++;
+      return { ok: true, status: 200, statusText: 'OK', text: async () => zalandoHtml };
+    },
+  });
+  assert.equal(browserCalls, 1);
+  assert.equal(res.blocked, false);
+  assert.deepEqual(res.sizes, ['M']);
+}
+
+// 14c. Przeglądarka też zablokowana -> blocked: true, host pomijany przy kolejnym produkcie
+{
+  const blockedHosts = new Set();
+  let browserCalls = 0;
+  const opts = {
+    maxAttempts: 1,
+    retryDelayMs: 0,
+    browserBlockedHosts: blockedHosts,
+    fetchImpl: async () => ({ ok: false, status: 403, statusText: 'Forbidden', text: async () => '' }),
+    browserFetchImpl: async () => {
+      browserCalls++;
+      return { ok: false, status: 403, statusText: 'Forbidden', text: async () => '' };
+    },
+  };
+  const first = await scrapeSizes('https://www.zalando.pl/a.html', opts);
+  const second = await scrapeSizes('https://www.zalando.pl/b.html', opts);
+  assert.equal(first.blocked, true);
+  assert.equal(second.blocked, true);
+  assert.equal(browserCalls, 1);
+}
+
+// 14d. Tryb: lokalny poza CI, cloud w CI (GitHub nie uruchamia przeglądarki)
+{
+  const { scrapeMode, browserFallbackEnabled } = await import('../src/browser-fetch.js');
+  assert.equal(scrapeMode({}), 'local');
+  assert.equal(scrapeMode({ CI: 'true' }), 'cloud');
+  assert.equal(scrapeMode({ CI: 'true', SCRAPE_MODE: 'local' }), 'local');
+  assert.equal(browserFallbackEnabled({ CI: 'true' }), false);
+  assert.equal(browserFallbackEnabled({}), true);
+  assert.equal(browserFallbackEnabled({ BROWSER_FALLBACK: '0' }), false);
+}
+
 // 15. Test parsera JD Sports (duplikaty .size-variants + fallback obrazka z LD+JSON Product)
 const jdHtml = `
 <html>

@@ -5,3 +5,6 @@ node_modules/
 *_ld.json
 next_data.json
 
+
+# Logi lokalnych uruchomien (Harmonogram zadan)
+last-run*.log
